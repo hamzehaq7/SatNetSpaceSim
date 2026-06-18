@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SatNet SpaceSim — Orbit Propagator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">◐</span>
+      <div>
+        <h1>SatNet SpaceSim</h1>
+        <p>Orbit Propagator — Keplerian &amp; SGP4 (TLE)</p>
+      </div>
+    </div>
+    <nav class="nav">
+      <a class="nav-link" href="/">Link Budget</a>
+      <a class="nav-link active" href="/orbit">Orbit</a>
+      <a class="repo-link" href="https://github.com/hamzehaq7/SatNetSpaceSim" target="_blank" rel="noopener">GitHub ↗</a>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <section class="panel inputs">
+      <h2>Orbit</h2>
+
+      <div class="tabs">
+        <button type="button" class="tab active" data-mode="keplerian">Orbital Elements</button>
+        <button type="button" class="tab" data-mode="tle">TLE (SGP4)</button>
+      </div>
+
+      <form id="kepler-form" class="mode-form">
+        <fieldset>
+          <legend>Classical Elements</legend>
+          <div class="grid">
+            <label>Altitude (km)<input type="number" step="any" name="altitude_km" value="{{ defaults.altitude_km }}" /></label>
+            <label>Inclination (°)<input type="number" step="any" name="inclination_deg" value="{{ defaults.inclination_deg }}" /></label>
+            <label>RAAN (°)<input type="number" step="any" name="raan_deg" value="{{ defaults.raan_deg }}" /></label>
+            <label>Arg. of Perigee (°)<input type="number" step="any" name="arg_perigee_deg" value="{{ defaults.arg_perigee_deg }}" /></label>
+            <label>True Anomaly (°)<input type="number" step="any" name="true_anomaly_deg" value="{{ defaults.true_anomaly_deg }}" /></label>
+            <label>Eccentricity<input type="number" step="any" min="0" max="0.9" name="eccentricity" value="{{ defaults.eccentricity }}" /></label>
+          </div>
+        </fieldset>
+      </form>
+
+      <form id="tle-form" class="mode-form" hidden>
+        <fieldset>
+          <legend>Two-Line Element Set</legend>
+          <label class="full">Line 1<input type="text" name="line1" value="{{ sample_tle.line1 }}" /></label>
+          <label class="full">Line 2<input type="text" name="line2" value="{{ sample_tle.line2 }}" /></label>
+          <p class="hint">Sample shown is the ISS. Paste any TLE (e.g. from celestrak.org).</p>
+        </fieldset>
+      </form>
+
+      <fieldset>
+        <legend>Propagation</legend>
+        <div class="grid">
+          <label>Orbits<input type="number" step="any" min="0.1" name="orbits" value="{{ defaults.orbits }}" /></label>
+          <label>Time Step (s)<input type="number" step="any" min="5" name="step_s" value="{{ defaults.step_s }}" /></label>
+        </div>
+      </fieldset>
+
+      <button type="button" id="propagate-btn">Propagate</button>
+      <p id="orbit-error" class="error-msg" hidden></p>
+    </section>
+
+    <section class="panel results">
+      <h2>Trajectory</h2>
+      <div class="metrics" id="orbit-metrics">
+        <div class="metric highlight"><span class="metric-label">Orbital Period</span><span class="metric-value" id="m-period">—</span></div>
+        <div class="metric"><span class="metric-label">Samples</span><span class="metric-value" id="m-samples">—</span></div>
+        <div class="metric"><span class="metric-label">Current Lat / Lon</span><span class="metric-value" id="m-latlon">—</span></div>
+        <div class="metric"><span class="metric-label">Current Altitude</span><span class="metric-value" id="m-alt">—</span></div>
+      </div>
+
+      <div class="slider-row">
+        <label for="time-slider">Time along orbit</label>
+        <input type="range" id="time-slider" min="0" max="0" value="0" disabled />
+        <span id="time-label" class="mono">t = 0:00</span>
+      </div>
+
+      <div class="charts">
+        <div id="globe-plot" class="plot"></div>
+        <div id="groundtrack-plot" class="plot"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    window.RE_EARTH = {{ re_earth }};
+  </script>
+  <script src="{{ url_for('static', filename='orbit.js') }}"></script>
+</body>
+</html>

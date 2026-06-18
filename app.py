@@ -1,13 +1,21 @@
 """SatNet SpaceSim web application.
 
-A small Flask app that exposes the link-budget core (``linkbudget.py``) over a
-JSON API and serves the interactive web UI. All physics is delegated to the
-shared core so nothing is reimplemented here.
+A small Flask app that exposes the link-budget core (``linkbudget.py``) and the
+orbital propagation core (``orbital.py``) over a JSON API and serves the
+interactive web UI. All physics is delegated to the shared cores so nothing is
+reimplemented here.
 """
 
 from flask import Flask, jsonify, render_template, request
 
 from linkbudget import RE_EARTH, link_budget, sweep_elevation
+from orbital import (
+    orbital_period,
+    propagate_keplerian,
+    propagate_tle,
+    samples_to_dict,
+    semi_major_axis_from_altitude,
+)
 
 app = Flask(__name__)
 
@@ -100,6 +108,74 @@ def calculate():
 
     result["l_other_db"] = l_other_db
     result["sweep"] = {"elevation_deg": elevations, "snr_db": snr_db_sweep}
+    return jsonify(result)
+
+
+# Defaults for the orbit propagation page (Starlink-like shell).
+ORBIT_DEFAULTS = {
+    "altitude_km": 550.0,
+    "inclination_deg": 53.0,
+    "raan_deg": 0.0,
+    "arg_perigee_deg": 0.0,
+    "true_anomaly_deg": 0.0,
+    "eccentricity": 0.0,
+    "orbits": 1.0,
+    "step_s": 30.0,
+}
+
+# Sample TLE (ISS) offered as a starting point on the orbit page.
+SAMPLE_TLE = {
+    "line1": "1 25544U 98067A   24001.50000000  .00016717  00000-0  30000-3 0  9993",
+    "line2": "2 25544  51.6400 100.0000 0006703  90.0000 270.0000 15.50000000    07",
+}
+
+
+@app.route("/orbit")
+def orbit():
+    return render_template(
+        "orbit.html",
+        defaults=ORBIT_DEFAULTS,
+        sample_tle=SAMPLE_TLE,
+        re_earth=RE_EARTH,
+    )
+
+
+@app.route("/api/orbit", methods=["POST"])
+def api_orbit():
+    payload = request.get_json(silent=True) or {}
+    mode = str(payload.get("mode", "keplerian")).lower()
+    step_s = max(5.0, min(_num(payload, "step_s", ORBIT_DEFAULTS["step_s"]), 600.0))
+    orbits = max(_num(payload, "orbits", ORBIT_DEFAULTS["orbits"]), 0.01)
+
+    try:
+        if mode == "tle":
+            line1 = str(payload.get("line1", "")).strip()
+            line2 = str(payload.get("line2", "")).strip()
+            if not line1 or not line2:
+                return jsonify({"error": "Both TLE lines are required."}), 400
+            one_orbit = propagate_tle(line1, line2, step_s=step_s)
+            period = one_orbit[-1].seconds if one_orbit else 0.0
+            samples = propagate_tle(
+                line1, line2, duration_s=period * orbits, step_s=step_s
+            )
+        else:
+            altitude_km = _num(payload, "altitude_km", ORBIT_DEFAULTS["altitude_km"])
+            period = orbital_period(semi_major_axis_from_altitude(altitude_km))
+            samples = propagate_keplerian(
+                altitude_km=altitude_km,
+                inclination_deg=_num(payload, "inclination_deg", ORBIT_DEFAULTS["inclination_deg"]),
+                raan_deg=_num(payload, "raan_deg", ORBIT_DEFAULTS["raan_deg"]),
+                arg_perigee_deg=_num(payload, "arg_perigee_deg", ORBIT_DEFAULTS["arg_perigee_deg"]),
+                true_anomaly_deg=_num(payload, "true_anomaly_deg", ORBIT_DEFAULTS["true_anomaly_deg"]),
+                eccentricity=_num(payload, "eccentricity", ORBIT_DEFAULTS["eccentricity"]),
+                duration_s=period * orbits,
+                step_s=step_s,
+            )
+    except (ValueError, IndexError) as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    result = samples_to_dict(samples)
+    result["period_min"] = period / 60
     return jsonify(result)
 
 

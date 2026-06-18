@@ -1,45 +1,39 @@
-from math import pi,log10,cos,sin,sqrt
 import matplotlib.pyplot as plt
 import numpy as np
-from scipy.special import erfc
 
-k = 1.381e-23                               # Boltzmann constant (J/K)
-c = 3e8                                     # speed of light (m/s)
-Re = 6371000                                # radius of earth (m)
+from linkbudget import (
+    C_LIGHT as c,
+    K_BOLTZMANN as k,
+    RE_EARTH as Re,
+    ber_psk,
+    ber_qam,
+    free_space_loss,
+    linear_to_db,
+    slant_range,
+    snr as snr_linear,
+)
+
 h = 2000e3                                  # height of satellite (m)
 
-def degrees_to_radians(degrees):
-    radians = degrees * pi / 180
-    return radians
 
-def Ep(h, epsilon,lemda, L_other, Gt, Gr, Pt, T, Rb, k):
-  Lfs, L, snr, L_dB, Lfs_dB,snr_dB,Pr_dB,distance = [],[],[],[],[],[],[],[]
-  for i in range(len(epsilon)):
-    e = degrees_to_radians(epsilon[i])        # convert to radians
-    term1 = (h + Re)**2/Re**2
-    term2 = (cos(e))**2
-    term3 = sqrt(term1 - term2)
-    term4 = term3 - sin(e)
-    d = Re * term4
+def Ep(h, epsilon, lemda, L_other, Gt, Gr, Pt, T, Rb, k):
+  """Sweep elevation angles using the shared link-budget core.
+
+  Inputs are linear quantities (lemda in m, Pt in W, gains/losses as ratios)
+  to match the legacy call sites used by the paper figures below.
+  """
+  Lfs_dB, L_dB, snr_dB, distance = [], [], [], []
+  for elevation in epsilon:
+    d = slant_range(h, elevation)
     distance.append(d)
 
-    freespace = (4*pi*d/lemda)**2
-    Lfs.append(freespace)
+    freespace = free_space_loss(d, lemda)
+    totalloss = freespace * L_other
+    gamma = snr_linear(Pt, Gt, Gr, totalloss, T, Rb)
 
-    totalloss = freespace*L_other
-    L.append(totalloss)
-
-    gamma = Pt*Gt*Gr/(k*T*totalloss*Rb)
-    snr.append(gamma)
-
-    gammadB = 10*log10(gamma)
-    snr_dB.append(gammadB)
-
-    totallossdb = 10*log10(totalloss)
-    L_dB.append(totallossdb)
-
-    freesspacedb = 10*log10(freespace)
-    Lfs_dB.append(freesspacedb)
+    snr_dB.append(linear_to_db(gamma))
+    L_dB.append(linear_to_db(totalloss))
+    Lfs_dB.append(linear_to_db(freespace))
 
   return Lfs_dB, L_dB, snr_dB, distance
 
@@ -134,20 +128,15 @@ def plotYYY(x, y1, y2, y3, xlabel, ylabel, title, imagename):
 
 def calc(snr_dB):
   QAM16, QAM32, PSK16, PSK32 = [],[],[],[]
-  m, M16, M32 = 4, 16, 32
+  M16, M32 = 16, 32
 
-  for i in range(len(snr_dB)):
-    gamma = 10**(snr_dB[i]/10)
+  for value_db in snr_dB:
+    gamma = 10 ** (value_db / 10)
 
-    psk16 = erfc(np.sqrt(m*gamma)*sin(pi/M16))/m
-    psk32 = erfc(np.sqrt(m*gamma)*sin(pi/M32))/m
-    qam16 = (2/m)*(1-(1/np.sqrt(M16)))*erfc(np.sqrt(3*m*gamma/(2*(M16-1))))
-    qam32 = (2/m)*(1-(1/np.sqrt(M32)))*erfc(np.sqrt(3*m*gamma/(2*(M32-1))))
-
-    QAM16.append(qam16)
-    QAM32.append(qam32)
-    PSK32.append(psk32)
-    PSK16.append(psk16)
+    QAM16.append(ber_qam(gamma, M16))
+    QAM32.append(ber_qam(gamma, M32))
+    PSK32.append(ber_psk(gamma, M32))
+    PSK16.append(ber_psk(gamma, M16))
 
   return QAM16, QAM32, PSK16, PSK32
 

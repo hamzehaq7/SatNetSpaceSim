@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SatNet SpaceSim — Link Budget Analyzer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">◐</span>
+      <div>
+        <h1>SatNet SpaceSim</h1>
+        <p>Link Budget Analyzer for Small-Satellite Mega-Constellations</p>
+      </div>
+    </div>
+    <a class="repo-link" href="https://github.com/hamzehaq7/SatNetSpaceSim" target="_blank" rel="noopener">GitHub ↗</a>
+  </header>
+
+  <main class="layout">
+    <section class="panel inputs">
+      <h2>Parameters</h2>
+      <form id="params">
+        <fieldset>
+          <legend>Geometry</legend>
+          <div class="grid">
+            <label>Latitude (°)<input type="number" step="any" name="latitude" value="{{ defaults.latitude }}" /></label>
+            <label>Longitude (°)<input type="number" step="any" name="longitude" value="{{ defaults.longitude }}" /></label>
+            <label>Altitude (km)<input type="number" step="any" name="height_km" value="{{ defaults.height_km }}" /></label>
+            <label>Elevation Angle (°)<input type="number" step="any" name="elevation_deg" value="{{ defaults.elevation_deg }}" /></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>RF Link</legend>
+          <div class="grid">
+            <label>Frequency (MHz)<input type="number" step="any" name="frequency_mhz" value="{{ defaults.frequency_mhz }}" /></label>
+            <label>Transmit Power (dBm)<input type="number" step="any" name="pt_dbm" value="{{ defaults.pt_dbm }}" /></label>
+            <label>Tx Antenna Gain (dB)<input type="number" step="any" name="gt_db" value="{{ defaults.gt_db }}" /></label>
+            <label>Rx Antenna Gain (dB)<input type="number" step="any" name="gr_db" value="{{ defaults.gr_db }}" /></label>
+            <label>System Temp (K)<input type="number" step="any" name="temperature_k" value="{{ defaults.temperature_k }}" /></label>
+            <label>Data Rate (bps)<input type="number" step="any" name="data_rate_bps" value="{{ defaults.data_rate_bps }}" /></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Losses (dB)</legend>
+          <div class="grid">
+            <label>Atmospheric<input type="number" step="any" name="l_atm_db" value="{{ defaults.l_atm_db }}" /></label>
+            <label>Polarization<input type="number" step="any" name="l_pol_db" value="{{ defaults.l_pol_db }}" /></label>
+            <label>Feeder (Tx)<input type="number" step="any" name="l_ftx_db" value="{{ defaults.l_ftx_db }}" /></label>
+            <label>Feeder (Rx)<input type="number" step="any" name="l_frx_db" value="{{ defaults.l_frx_db }}" /></label>
+            <label>Depointing (Tx)<input type="number" step="any" name="l_dtx_db" value="{{ defaults.l_dtx_db }}" /></label>
+            <label>Depointing (Rx)<input type="number" step="any" name="l_drx_db" value="{{ defaults.l_drx_db }}" /></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Modulation</legend>
+          <div class="grid">
+            <label>Scheme
+              <select name="modulation">
+                <option value="psk" {{ 'selected' if defaults.modulation == 'psk' }}>M-PSK</option>
+                <option value="qam" {{ 'selected' if defaults.modulation == 'qam' }}>M-QAM</option>
+              </select>
+            </label>
+            <label>Order (M)<input type="number" step="1" min="2" name="m_order" value="{{ defaults.m_order }}" /></label>
+          </div>
+        </fieldset>
+
+        <button type="submit" id="calc-btn">Calculate</button>
+      </form>
+    </section>
+
+    <section class="panel results">
+      <h2>Results</h2>
+      <div class="metrics" id="metrics">
+        <div class="metric"><span class="metric-label">Slant Range</span><span class="metric-value" id="m-distance">—</span></div>
+        <div class="metric"><span class="metric-label">Free-Space Loss</span><span class="metric-value" id="m-fsl">—</span></div>
+        <div class="metric"><span class="metric-label">Total Loss</span><span class="metric-value" id="m-total">—</span></div>
+        <div class="metric highlight"><span class="metric-label">SNR</span><span class="metric-value" id="m-snr">—</span></div>
+        <div class="metric highlight"><span class="metric-label" id="m-ber-label">BER</span><span class="metric-value" id="m-ber">—</span></div>
+        <div class="metric"><span class="metric-label">Wavelength</span><span class="metric-value" id="m-lambda">—</span></div>
+      </div>
+
+      <div class="charts">
+        <div id="orbit-plot" class="plot"></div>
+        <div id="snr-plot" class="plot"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    window.RE_EARTH = {{ re_earth }};
+  </script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
